@@ -616,7 +616,7 @@ ${myArtistsSection}
     profilePicTag: site.profilePic ? `<img class="header-pic" src="${escapeForHtml(site.profilePic)}" alt="${escapeForHtml(site.name || '')}" loading="lazy">` : '',
   })
 }
-writeFileSync(join(distDir, 'index.html'), wrap(indexContent, null, '/', '/og/index.png'))
+writeFileSync(join(distDir, 'index.html'), wrap(indexContent, null, '/', null))
 
 // 2. build section pages
 
