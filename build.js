@@ -335,13 +335,21 @@ function buildPersonSchema(site) {
   const pressUrls = (site.press || []).map(p => p.url).filter(Boolean)
   const sameAs = [...socialUrls, ...pressUrls]
 
-  const jobTitle = []
-  if ((site.modules || []).find(m => m.type === 'music' && m.enabled)) jobTitle.push('musician')
-  if ((site.modules || []).find(m => m.type === 'credits' && m.enabled)) jobTitle.push('actor')
-  if ((site.modules || []).find(m => (m.type === 'writing' || m.type === 'poetry') && m.enabled)) jobTitle.push('writer')
-  if ((site.modules || []).find(m => m.type === 'film' && m.enabled)) jobTitle.push('filmmaker')
-  if ((site.modules || []).find(m => m.type === 'visual' && m.enabled)) jobTitle.push('visual artist')
-  if ((site.modules || []).find(m => m.type === 'technology' && m.enabled)) jobTitle.push('software engineer')
+  // site.jobTitle overrides derivation when present; otherwise inferred from
+  // enabled creative modules. Deliberately does NOT infer from the technology
+  // module — that lists companies someone has worked with, not an identity
+  // they want foregrounded in schema.
+  const jobTitle = Array.isArray(site.jobTitle) && site.jobTitle.length
+    ? site.jobTitle
+    : (() => {
+        const t = []
+        if ((site.modules || []).find(m => m.type === 'music' && m.enabled)) t.push('musician')
+        if ((site.modules || []).find(m => m.type === 'credits' && m.enabled)) t.push('actor')
+        if ((site.modules || []).find(m => (m.type === 'writing' || m.type === 'poetry') && m.enabled)) t.push('writer')
+        if ((site.modules || []).find(m => m.type === 'film' && m.enabled)) t.push('filmmaker')
+        if ((site.modules || []).find(m => m.type === 'visual' && m.enabled)) t.push('visual artist')
+        return t
+      })()
 
   const bandAliases = aliases.filter(a => Array.isArray(a.albums) && a.albums.length)
   const memberOf = bandAliases.map(a => ({
@@ -388,9 +396,16 @@ function wrap(content, title, canonicalPath, ogImage, { description: descOverrid
     ? `<script type="application/ld+json">\n${JSON.stringify(buildPersonSchema(site)).replace(/</g, '\\u003c')}\n</script>`
     : ''
 
-  // determine OG image path
-  const ogImagePath = ogImage || '/og/index.png'
-  const ogImageUrl = `https://${site.domain}${ogImagePath}`
+  // determine OG image. For the homepage specifically, the artist's profile
+  // pic (their actual face) is the strongest signal for AI knowledge-panel
+  // image selection and image search — so it wins over the branded OG card
+  // when present. Sub-pages keep their generated OG cards.
+  const isHomepage = !title || canonicalPath === '/'
+  const homepageOgOverride = isHomepage && site.profilePic ? site.profilePic : null
+  const ogImagePath = ogImage || homepageOgOverride || '/og/index.png'
+  const ogImageUrl = ogImagePath.startsWith('http')
+    ? ogImagePath
+    : `https://${site.domain}${ogImagePath}`
 
   return fill(layout, {
     title: escapeForHtml(title ? `${title} — ${site.name}` : site.name),
