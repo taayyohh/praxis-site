@@ -63,5 +63,71 @@
     "fg": "#c0c0c0",
     "accent": "#ffffff",
     "font": "-apple-system, 'Helvetica Neue', Arial, sans-serif"
-  }
+  },
+  "socials": {
+    "babyfang_bandcamp": "https://webabyfang.bandcamp.com",
+    "babyfang_apple_music": "https://music.apple.com/us/artist/babyfang/1513638752",
+    "theo_mode_apple_music": "https://music.apple.com/us/artist/th%C3%A9o-mode/1016661910",
+    "label_lucidhaus": "https://lucid.haus"
+  },
+  "press": [
+    {
+      "outlet": "NME",
+      "title": "babyfang: the New York 'doomsday punk' trio taking on the apocalypse",
+      "url": "https://www.nme.com/features/music-interviews/babyfang-debut-album-in-the-face-of-interview-radar-3410105",
+      "year": 2023
+    },
+    {
+      "outlet": "CHARMMusic",
+      "title": "babyfang 'In The Face Of' review",
+      "url": "https://charmmusic.net/home/babyfang-review",
+      "year": 2023,
+      "author": "Alyssa Prato"
+    },
+    {
+      "outlet": "Northern Transmissions",
+      "title": "\"Goan Go\" by babyfang — song of the day",
+      "url": "https://northerntransmissions.com/goan-go-by-babyfang/",
+      "year": 2022
+    },
+    {
+      "outlet": "Backseat Mafia",
+      "title": "track: babyfang — Goan Go",
+      "url": "https://backseatmafia.com/track-babyfang-goan-go",
+      "year": 2023,
+      "author": "Craig Young"
+    },
+    {
+      "outlet": "Punknews",
+      "title": "babyfang: \"Goan Go\"",
+      "url": "https://www.punknews.org/article/78948",
+      "year": 2023,
+      "author": "Em Moore"
+    },
+    {
+      "outlet": "Exystence",
+      "title": "babyfang — In the Face Of EP",
+      "url": "https://exystence.net/blog/2023/05/29/babyfang-in-the-face-of-ep-2023/",
+      "year": 2023
+    },
+    {
+      "outlet": "v13.net",
+      "title": "babyfang announce debut album In The Face Of",
+      "url": "https://v13.net/2022/12/babyfang-announce-debut-album-in-the-face-of-share-lead-single-goan-go/",
+      "year": 2022
+    },
+    {
+      "outlet": "v13.net",
+      "title": "babyfang unveil music video for Goan Go",
+      "url": "https://v13.net/2023/01/babyfang-unveil-music-video-for-single-goan-go/",
+      "year": 2023
+    },
+    {
+      "outlet": "Okayplayer",
+      "title": "listen to Théo Mode's debut album MVSSV ft. Anna Wise, Jean Deaux + more",
+      "url": "https://www.okayplayer.com/audio/theo-mode-debut-album-mvssv.html",
+      "year": 2016,
+      "author": "Abel Shifferaw"
+    }
+  ]
 }

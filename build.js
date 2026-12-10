@@ -324,6 +324,50 @@ function fill(tpl, vars) {
   return tpl.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] ?? '')
 }
 
+function buildPersonSchema(site) {
+  const musicMod = (site.modules || []).find(m => m.type === 'music' && m.enabled)
+  const aliases = musicMod?.data?.aliases || []
+  const alternateName = aliases.map(a => a.name).filter(Boolean)
+
+  const socialUrls = site.socials
+    ? Object.values(site.socials).filter(v => typeof v === 'string' && v.startsWith('http'))
+    : []
+  const pressUrls = (site.press || []).map(p => p.url).filter(Boolean)
+  const sameAs = [...socialUrls, ...pressUrls]
+
+  const jobTitle = []
+  if ((site.modules || []).find(m => m.type === 'music' && m.enabled)) jobTitle.push('musician')
+  if ((site.modules || []).find(m => m.type === 'credits' && m.enabled)) jobTitle.push('actor')
+  if ((site.modules || []).find(m => (m.type === 'writing' || m.type === 'poetry') && m.enabled)) jobTitle.push('writer')
+  if ((site.modules || []).find(m => m.type === 'film' && m.enabled)) jobTitle.push('filmmaker')
+  if ((site.modules || []).find(m => m.type === 'visual' && m.enabled)) jobTitle.push('visual artist')
+  if ((site.modules || []).find(m => m.type === 'technology' && m.enabled)) jobTitle.push('software engineer')
+
+  const bandAliases = aliases.filter(a => Array.isArray(a.albums) && a.albums.length)
+  const memberOf = bandAliases.map(a => ({
+    '@type': 'MusicGroup',
+    name: a.name,
+    album: a.albums.map(al => ({
+      '@type': 'MusicAlbum',
+      name: al.title,
+      ...(al.year && { datePublished: String(al.year) }),
+    })),
+  }))
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: site.name || '',
+    url: `https://${site.domain}`,
+    description: (site.bio || '').replace(/\n/g, ' ').slice(0, 160),
+    ...(alternateName.length && { alternateName }),
+    ...(site.profilePic && { image: `https://${site.domain}${site.profilePic}` }),
+    ...(sameAs.length && { sameAs }),
+    ...(jobTitle.length && { jobTitle }),
+    ...(memberOf.length && { memberOf }),
+  }
+}
+
 function wrap(content, title, canonicalPath, ogImage, { description: descOverride, noindex } = {}) {
   const portfolioNavHtml = buildPortfolioNav()
 
@@ -335,9 +379,13 @@ function wrap(content, title, canonicalPath, ogImage, { description: descOverrid
   const description = escapeForHtml(descOverride || site.bio?.slice(0, 160) || '')
   const ogTitle = escapeForHtml(title ? `${title} — ${site.name}` : site.name)
 
-  // JSON-LD structured data (homepage only)
+  // JSON-LD structured data (homepage only). Pulls alternate names from the
+  // music module's aliases so search engines + AI can bridge stage-name ↔
+  // legal-name; sameAs unions socials and press links from site.json; jobTitle
+  // is derived from the set of enabled modules so an artist who ships music +
+  // credits reads as musician + actor in a knowledge panel.
   const jsonLd = (!title || canonicalPath === '/')
-    ? `<script type="application/ld+json">\n${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Person', name: site.name || '', url: `https://${site.domain}`, description: (site.bio || '').replace(/\n/g, ' ').slice(0, 160) }).replace(/</g, '\\u003c')}\n</script>`
+    ? `<script type="application/ld+json">\n${JSON.stringify(buildPersonSchema(site)).replace(/</g, '\\u003c')}\n</script>`
     : ''
 
   // determine OG image path
@@ -550,7 +598,7 @@ ${myArtistsSection}
     tagline: escapeForHtml(site.tagline || ''),
     reel: site.reel || '',
     profilePic: site.profilePic || '',
-    profilePicTag: site.profilePic ? `<img class="header-pic" src="${escapeForHtml(site.profilePic)}" alt="" loading="lazy">` : '',
+    profilePicTag: site.profilePic ? `<img class="header-pic" src="${escapeForHtml(site.profilePic)}" alt="${escapeForHtml(site.name || '')}" loading="lazy">` : '',
   })
 }
 writeFileSync(join(distDir, 'index.html'), wrap(indexContent, null, '/', '/og/index.png'))
