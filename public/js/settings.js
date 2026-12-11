@@ -726,6 +726,33 @@ function renderIdentityTab(el) {
           <div id="s-domain-status" style="margin-top:0.5em;font-size:0.85em;color:var(--muted)"></div>
         </div>
       </div>
+      <div id="s-presence-section" style="margin-top:3em;padding-top:1.5em;border-top:1px solid var(--border)">
+        <label class="settings-label">presence in search</label>
+        <p style="color:var(--dim);font-size:0.8em;margin:0.3em 0 1.25em;line-height:1.5">what search engines and AI knowledge panels see when they look you up. toggle anything off to keep it on your site but out of their index.</p>
+        <div style="margin-bottom:2em">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.4em">
+            <span style="color:var(--muted);font-size:0.9em">social links</span>
+            <span style="color:var(--dim);font-size:0.75em">bandcamp, apple music, spotify, instagram, etc.</span>
+          </div>
+          <div id="s-socials-list"></div>
+          <button class="buy-btn" id="s-socials-add" style="margin-top:0.5em;font-size:0.8em;padding:0.3em 1ch">+ add social link</button>
+        </div>
+        <div style="margin-bottom:2em">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.4em">
+            <span style="color:var(--muted);font-size:0.9em">press</span>
+            <span style="color:var(--dim);font-size:0.75em">interviews, reviews, features</span>
+          </div>
+          <div id="s-press-list"></div>
+          <button class="buy-btn" id="s-press-add" style="margin-top:0.5em;font-size:0.8em;padding:0.3em 1ch">+ add press mention</button>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.4em">
+            <span style="color:var(--muted);font-size:0.9em">professional identity</span>
+            <span style="color:var(--dim);font-size:0.75em">leave empty to derive from your modules</span>
+          </div>
+          <div id="s-jobtitle-chips"></div>
+        </div>
+      </div>
       <div id="s-org-section" style="margin-top:3em;padding-top:1.5em;border-top:1px solid var(--border)">
         <label class="settings-label">organization</label>
         <div id="s-org-content"><span class="praxis-loader"></span></div>
@@ -1064,8 +1091,231 @@ function renderIdentityTab(el) {
     })
   }
 
+  // --- Presence in search: socials, press, jobTitle ---
+  renderPresenceSection()
+
   // --- Organization section ---
   loadOrgSection()
+}
+
+// Known social platforms. Order drives the picker. 'other' always available.
+const SOCIAL_PLATFORMS = [
+  { key: 'bandcamp', label: 'bandcamp' },
+  { key: 'apple_music', label: 'apple music' },
+  { key: 'spotify', label: 'spotify' },
+  { key: 'soundcloud', label: 'soundcloud' },
+  { key: 'youtube', label: 'youtube' },
+  { key: 'instagram', label: 'instagram' },
+  { key: 'twitter', label: 'twitter / x' },
+  { key: 'tiktok', label: 'tiktok' },
+  { key: 'imdb', label: 'imdb' },
+  { key: 'linkedin', label: 'linkedin' },
+  { key: 'bandsite', label: 'band / project site' },
+  { key: 'label', label: 'label' },
+  { key: 'other', label: 'other' },
+]
+
+function _migrateSocialsToArray() {
+  const raw = siteData.socials
+  if (Array.isArray(raw)) return
+  if (!raw || typeof raw !== 'object') { siteData.socials = []; return }
+  // Legacy keyed-object → array. Keys like 'babyfang_bandcamp' → infer
+  // platform from the suffix; the prefix (project name) goes into label.
+  // No dynamic regex: platforms are a small fixed set, and the suffix
+  // strip is plain endsWith + slice.
+  const migrated = []
+  for (const [key, url] of Object.entries(raw)) {
+    if (typeof url !== 'string' || !url.startsWith('http')) continue
+    const lower = key.toLowerCase()
+    const platform = SOCIAL_PLATFORMS.find(p => lower === p.key || lower.endsWith('_' + p.key))?.key || 'other'
+    let labelPart
+    if (lower === platform) labelPart = ''
+    else if (lower.endsWith('_' + platform)) labelPart = key.slice(0, key.length - platform.length - 1)
+    else labelPart = key
+    const label = labelPart.replace(/_/g, ' ').trim() || null
+    migrated.push({ platform, url, ...(label && { label }) })
+  }
+  siteData.socials = migrated
+}
+
+function renderPresenceSection() {
+  _migrateSocialsToArray()
+  renderSocialsList()
+  renderPressList()
+  renderJobTitleChips()
+
+  document.getElementById('s-socials-add')?.addEventListener('click', () => {
+    siteData.socials.push({ platform: 'bandcamp', url: '' })
+    renderSocialsList()
+    saveSettings().catch(() => {})
+  })
+  document.getElementById('s-press-add')?.addEventListener('click', () => {
+    if (!Array.isArray(siteData.press)) siteData.press = []
+    siteData.press.push({ outlet: '', title: '', url: '', year: null, author: '' })
+    renderPressList()
+    saveSettings().catch(() => {})
+  })
+}
+
+function _schemaToggleHtml(checked, idx, kind) {
+  return `<label style="display:inline-flex;align-items:center;gap:0.4ch;font-size:0.72em;color:var(--dim);cursor:pointer" title="when on, this entry is visible to search engines and AI knowledge panels">
+    <input type="checkbox" class="s-schema-toggle" data-kind="${kind}" data-i="${idx}" ${checked ? 'checked' : ''}>
+    show in search
+  </label>`
+}
+
+function renderSocialsList() {
+  const list = document.getElementById('s-socials-list')
+  if (!list) return
+  const items = siteData.socials || []
+  list.innerHTML = items.map((s, i) => {
+    const visible = !s.schemaHidden
+    return `<div class="s-socials-row" data-i="${i}" style="display:grid;grid-template-columns:140px 1fr auto auto;gap:0.5ch;align-items:center;margin-bottom:0.4em">
+      <select class="project-input s-social-field" data-i="${i}" data-f="platform" style="font-size:0.85em;padding:0.35em 1ch">
+        ${SOCIAL_PLATFORMS.map(p => `<option value="${p.key}" ${s.platform === p.key ? 'selected' : ''}>${p.label}</option>`).join('')}
+      </select>
+      <input class="project-input s-social-field" data-i="${i}" data-f="url" value="${escapeHtml(s.url || '')}" placeholder="https://..." style="font-size:0.85em">
+      ${_schemaToggleHtml(visible, i, 'social')}
+      <button class="s-socials-remove" data-i="${i}" style="background:none;border:none;color:var(--dim);cursor:pointer;font-size:0.9em;padding:0 0.5ch" title="remove">×</button>
+    </div>`
+  }).join('') || `<p style="color:var(--dim);font-size:0.8em;margin:0">no social links yet.</p>`
+
+  list.querySelectorAll('.s-social-field').forEach(input => {
+    input.addEventListener('change', () => {
+      const i = parseInt(input.dataset.i)
+      siteData.socials[i][input.dataset.f] = input.value
+      saveSettings().catch(() => {})
+    })
+  })
+  list.querySelectorAll('.s-socials-remove').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const i = parseInt(btn.dataset.i)
+      const ok = await confirmModal({ title: `remove this social link?`, confirmLabel: 'remove' })
+      if (!ok) return
+      siteData.socials.splice(i, 1)
+      renderSocialsList()
+      saveSettings().catch(() => {})
+    })
+  })
+  list.querySelectorAll('.s-schema-toggle[data-kind="social"]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const i = parseInt(cb.dataset.i)
+      siteData.socials[i].schemaHidden = !cb.checked
+      saveSettings().catch(() => {})
+    })
+  })
+}
+
+function renderPressList() {
+  const list = document.getElementById('s-press-list')
+  if (!list) return
+  if (!Array.isArray(siteData.press)) siteData.press = []
+  const items = siteData.press
+  list.innerHTML = items.map((p, i) => {
+    const visible = !p.schemaHidden
+    return `<div class="s-press-row" data-i="${i}" style="border:1px solid var(--border);padding:0.6em 1ch;margin-bottom:0.5em">
+      <div style="display:grid;grid-template-columns:1fr 1fr 80px;gap:0.5ch;margin-bottom:0.35em">
+        <input class="project-input s-press-field" data-i="${i}" data-f="outlet" value="${escapeHtml(p.outlet || '')}" placeholder="outlet (NME, Pitchfork...)" style="font-size:0.85em">
+        <input class="project-input s-press-field" data-i="${i}" data-f="author" value="${escapeHtml(p.author || '')}" placeholder="author (optional)" style="font-size:0.85em">
+        <input class="project-input s-press-field" data-i="${i}" data-f="year" type="number" value="${escapeHtml(String(p.year || ''))}" placeholder="year" style="font-size:0.85em">
+      </div>
+      <input class="project-input s-press-field" data-i="${i}" data-f="title" value="${escapeHtml(p.title || '')}" placeholder="headline / piece title" style="font-size:0.85em;width:100%;box-sizing:border-box;margin-bottom:0.35em">
+      <input class="project-input s-press-field" data-i="${i}" data-f="url" value="${escapeHtml(p.url || '')}" placeholder="https://..." style="font-size:0.85em;width:100%;box-sizing:border-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:0.4em">
+        ${_schemaToggleHtml(visible, i, 'press')}
+        <button class="s-press-remove" data-i="${i}" style="background:none;border:none;color:var(--dim);cursor:pointer;font-size:0.75em">remove</button>
+      </div>
+    </div>`
+  }).join('') || `<p style="color:var(--dim);font-size:0.8em;margin:0">no press mentions yet.</p>`
+
+  list.querySelectorAll('.s-press-field').forEach(input => {
+    input.addEventListener('change', () => {
+      const i = parseInt(input.dataset.i)
+      const f = input.dataset.f
+      siteData.press[i][f] = input.type === 'number' ? (parseInt(input.value) || null) : input.value
+      saveSettings().catch(() => {})
+    })
+  })
+  list.querySelectorAll('.s-press-remove').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const i = parseInt(btn.dataset.i)
+      const item = siteData.press[i]
+      const ok = await confirmModal({ title: `remove "${item?.title || item?.outlet || 'this entry'}"?`, confirmLabel: 'remove' })
+      if (!ok) return
+      siteData.press.splice(i, 1)
+      renderPressList()
+      saveSettings().catch(() => {})
+    })
+  })
+  list.querySelectorAll('.s-schema-toggle[data-kind="press"]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const i = parseInt(cb.dataset.i)
+      siteData.press[i].schemaHidden = !cb.checked
+      saveSettings().catch(() => {})
+    })
+  })
+}
+
+function renderJobTitleChips() {
+  const el = document.getElementById('s-jobtitle-chips')
+  if (!el) return
+  if (!Array.isArray(siteData.jobTitle)) siteData.jobTitle = []
+  const chips = siteData.jobTitle
+  el.innerHTML = `
+    <div style="display:flex;flex-wrap:wrap;gap:0.4ch;align-items:center;padding:0.4em 0.5ch;border:1px solid var(--border);min-height:2.2em">
+      ${chips.map((c, i) => {
+        const title = typeof c === 'string' ? c : (c.title || '')
+        const hidden = typeof c === 'object' && c.schemaHidden
+        return `<span class="s-jt-chip" data-i="${i}" style="display:inline-flex;align-items:center;gap:0.3ch;padding:0.2em 0.6ch;font-size:0.85em;border:1px solid ${hidden ? 'var(--border)' : 'var(--accent)'};color:${hidden ? 'var(--dim)' : 'var(--accent)'}" title="${hidden ? 'on your site only' : 'visible to search'}">
+          ${escapeHtml(title)}
+          <button class="s-jt-toggle" data-i="${i}" style="background:none;border:none;color:inherit;cursor:pointer;font-size:0.9em;padding:0;line-height:1" title="toggle search visibility"><i class="ph ${hidden ? 'ph-eye-slash' : 'ph-eye'}"></i></button>
+          <button class="s-jt-remove" data-i="${i}" style="background:none;border:none;color:inherit;cursor:pointer;font-size:0.95em;padding:0;line-height:1" title="remove">×</button>
+        </span>`
+      }).join('')}
+      <input type="text" id="s-jt-input" placeholder="${chips.length ? '' : 'musician, actor, playwright...'}" style="flex:1;min-width:120px;border:none;background:transparent;color:var(--fg);font-family:inherit;font-size:0.85em;outline:none;padding:0.1em 0.3ch">
+    </div>
+  `
+  el.querySelectorAll('.s-jt-remove').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const i = parseInt(btn.dataset.i)
+      siteData.jobTitle.splice(i, 1)
+      renderJobTitleChips()
+      saveSettings().catch(() => {})
+    })
+  })
+  el.querySelectorAll('.s-jt-toggle').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const i = parseInt(btn.dataset.i)
+      const c = siteData.jobTitle[i]
+      // Promote to object form on toggle. Hidden flips.
+      if (typeof c === 'string') {
+        siteData.jobTitle[i] = { title: c, schemaHidden: true }
+      } else {
+        c.schemaHidden = !c.schemaHidden
+      }
+      renderJobTitleChips()
+      saveSettings().catch(() => {})
+    })
+  })
+  const input = document.getElementById('s-jt-input')
+  input?.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' || ev.key === ',') {
+      ev.preventDefault()
+      const v = input.value.trim().replace(/,$/, '')
+      if (v) {
+        siteData.jobTitle.push(v)
+        renderJobTitleChips()
+        document.getElementById('s-jt-input')?.focus()
+        saveSettings().catch(() => {})
+      }
+    } else if (ev.key === 'Backspace' && !input.value && siteData.jobTitle.length) {
+      ev.preventDefault()
+      siteData.jobTitle.pop()
+      renderJobTitleChips()
+      document.getElementById('s-jt-input')?.focus()
+      saveSettings().catch(() => {})
+    }
+  })
 }
 
 async function loadOrgSection() {
@@ -3901,12 +4151,17 @@ function renderModuleEditor(el, mod) {
     let html = ''
     for (let a = 0; a < aliases.length; a++) {
       const alias = aliases[a]
+      const _aliasVisible = !alias.schemaHidden
       html += `<div class="editor-item" data-drag-idx="${a}" data-alias-drag="${a}" style="padding:1em 0">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5em">
-          <div style="display:flex;align-items:center;gap:0.5ch;flex:1">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5em;gap:1ch;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:0.5ch;flex:1;min-width:200px">
             <span class="drag-handle">\u2261</span>
             <input class="project-input alias-name" data-alias="${a}" value="${alias.name || ''}" placeholder="${t('settings.music.aliasName')}" style="font-size:1.1em;max-width:300px">
           </div>
+          <label style="display:inline-flex;align-items:center;gap:0.4ch;font-size:0.72em;color:var(--dim);cursor:pointer" title="when on, this alias appears in search engines and AI knowledge panels">
+            <input type="checkbox" class="alias-schema-toggle" data-alias="${a}" ${_aliasVisible ? 'checked' : ''}>
+            show in search
+          </label>
           <button class="ed-remove-alias" data-alias="${a}" style="background:none;border:none;color:var(--dim);cursor:pointer;font-size:0.8em">${t('settings.music.removeAlias')}</button>
         </div>`
       for (let b = 0; b < (alias.albums || []).length; b++) {
@@ -4147,6 +4402,16 @@ function renderModuleEditor(el, mod) {
         aliases.splice(a, 1)
         renderModuleEditor(el, mod)
         try { await saveSettings() } catch {}
+      })
+    })
+    el.querySelectorAll('.alias-schema-toggle').forEach(cb => {
+      cb.addEventListener('change', async () => {
+        const a = parseInt(cb.dataset.alias)
+        if (aliases[a]) {
+          aliases[a].schemaHidden = !cb.checked
+          mod.data = { ...mod.data, aliases }
+          try { await saveSettings() } catch {}
+        }
       })
     })
     el.querySelectorAll('.ed-remove-album').forEach(btn => {

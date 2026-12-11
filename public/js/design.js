@@ -3178,6 +3178,45 @@ async function initDesign() {
         </div>
 
         <div class="design-block">
+          <h3>presence in search <code>draft</code></h3>
+          <p style="color:var(--muted);font-size:0.8em;margin:0 0 0.5em">
+            social links, press, professional identity — every entry carries a
+            per-item "show in search" toggle. an entry turned off stays on your
+            site but leaves JSON-LD and AI knowledge panels. renderers live at
+            <code>settings.js:renderPresenceSection()</code>; the schema filter
+            lives at <code>scripts/person-schema.js:buildPersonSchema()</code>.
+            open the real identity tab above to see the live version.
+          </p>
+          <div style="max-width:560px;border:1px solid var(--border);border-radius:8px;padding:0.75em 1em;background:color-mix(in srgb,var(--fg) 2%,transparent)">
+            <div style="color:var(--muted);font-size:0.75em;margin-bottom:0.4em">social links</div>
+            <div style="display:grid;grid-template-columns:140px 1fr auto auto;gap:0.5ch;align-items:center;margin-bottom:0.4em">
+              <select class="project-input" style="font-size:0.85em;padding:0.35em 1ch" disabled><option>bandcamp</option></select>
+              <input class="project-input" value="https://babyfang.bandcamp.com" readonly style="font-size:0.85em">
+              <label style="display:inline-flex;align-items:center;gap:0.4ch;font-size:0.72em;color:var(--dim)">
+                <input type="checkbox" checked disabled>
+                show in search
+              </label>
+              <span style="color:var(--dim);font-size:0.9em;padding:0 0.5ch">×</span>
+            </div>
+            <div style="display:grid;grid-template-columns:140px 1fr auto auto;gap:0.5ch;align-items:center">
+              <select class="project-input" style="font-size:0.85em;padding:0.35em 1ch" disabled><option>other</option></select>
+              <input class="project-input" value="https://old-persona.example" readonly style="font-size:0.85em;opacity:0.7">
+              <label style="display:inline-flex;align-items:center;gap:0.4ch;font-size:0.72em;color:var(--dim)">
+                <input type="checkbox" disabled>
+                show in search
+              </label>
+              <span style="color:var(--dim);font-size:0.9em;padding:0 0.5ch">×</span>
+            </div>
+            <div style="color:var(--muted);font-size:0.75em;margin:1em 0 0.4em">professional identity chip input</div>
+            <div style="display:flex;flex-wrap:wrap;gap:0.4ch;align-items:center;padding:0.4em 0.5ch;border:1px solid var(--border);min-height:2.2em">
+              <span style="display:inline-flex;align-items:center;gap:0.3ch;padding:0.2em 0.6ch;font-size:0.85em;border:1px solid var(--accent);color:var(--accent)"><i class="ph ph-eye"></i> musician ×</span>
+              <span style="display:inline-flex;align-items:center;gap:0.3ch;padding:0.2em 0.6ch;font-size:0.85em;border:1px solid var(--accent);color:var(--accent)"><i class="ph ph-eye"></i> actor ×</span>
+              <span style="display:inline-flex;align-items:center;gap:0.3ch;padding:0.2em 0.6ch;font-size:0.85em;border:1px solid var(--border);color:var(--dim)"><i class="ph ph-eye-slash"></i> playwright ×</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="design-block">
           <h3>your highlights <code>draft</code></h3>
           <p style="color:var(--muted);font-size:0.8em;margin:0 0 0.5em">
             no standalone renderer — each module carries its own highlight

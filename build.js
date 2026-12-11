@@ -5,6 +5,7 @@ import { createHash } from 'crypto'
 import { brotliCompressSync, gzipSync, constants } from 'zlib'
 import { MODULE_REGISTRY, LEGACY_TYPE_MAP } from './modules/index.js'
 import { deriveFullPalette } from './public/js/contrast.js'
+import { buildPersonSchema } from './scripts/person-schema.js'
 
 // bundle viem vendor file (esm.sh → local) — skip if already built (Fix 10)
 const _vendorPath = join('public', 'js', 'vendor.js')
@@ -322,58 +323,6 @@ function escapeForHtml(s) {
 
 function fill(tpl, vars) {
   return tpl.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] ?? '')
-}
-
-function buildPersonSchema(site) {
-  const musicMod = (site.modules || []).find(m => m.type === 'music' && m.enabled)
-  const aliases = musicMod?.data?.aliases || []
-  const alternateName = aliases.map(a => a.name).filter(Boolean)
-
-  const socialUrls = site.socials
-    ? Object.values(site.socials).filter(v => typeof v === 'string' && v.startsWith('http'))
-    : []
-  const pressUrls = (site.press || []).map(p => p.url).filter(Boolean)
-  const sameAs = [...socialUrls, ...pressUrls]
-
-  // site.jobTitle overrides derivation when present; otherwise inferred from
-  // enabled creative modules. Deliberately does NOT infer from the technology
-  // module — that lists companies someone has worked with, not an identity
-  // they want foregrounded in schema.
-  const jobTitle = Array.isArray(site.jobTitle) && site.jobTitle.length
-    ? site.jobTitle
-    : (() => {
-        const t = []
-        if ((site.modules || []).find(m => m.type === 'music' && m.enabled)) t.push('musician')
-        if ((site.modules || []).find(m => m.type === 'credits' && m.enabled)) t.push('actor')
-        if ((site.modules || []).find(m => (m.type === 'writing' || m.type === 'poetry') && m.enabled)) t.push('writer')
-        if ((site.modules || []).find(m => m.type === 'film' && m.enabled)) t.push('filmmaker')
-        if ((site.modules || []).find(m => m.type === 'visual' && m.enabled)) t.push('visual artist')
-        return t
-      })()
-
-  const bandAliases = aliases.filter(a => Array.isArray(a.albums) && a.albums.length)
-  const memberOf = bandAliases.map(a => ({
-    '@type': 'MusicGroup',
-    name: a.name,
-    album: a.albums.map(al => ({
-      '@type': 'MusicAlbum',
-      name: al.title,
-      ...(al.year && { datePublished: String(al.year) }),
-    })),
-  }))
-
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'Person',
-    name: site.name || '',
-    url: `https://${site.domain}`,
-    description: (site.bio || '').replace(/\n/g, ' ').slice(0, 160),
-    ...(alternateName.length && { alternateName }),
-    ...(site.profilePic && { image: `https://${site.domain}${site.profilePic}` }),
-    ...(sameAs.length && { sameAs }),
-    ...(jobTitle.length && { jobTitle }),
-    ...(memberOf.length && { memberOf }),
-  }
 }
 
 function wrap(content, title, canonicalPath, ogImage, { description: descOverride, noindex } = {}) {
